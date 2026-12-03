@@ -1518,6 +1518,8 @@ def selftest(out_dir: str) -> int:
     report.write(f"global hotkey registered: {win.hotkey.registered}\n")
 
     report.write(f"version: {APP_VERSION}\n")
+    # TLS with Python's default settings, as pyicloud's 2FA bridge uses (failed on the Mac in 1.0.39).
+    report.write(f"default TLS settings: {Backend().cmd_tls_check({})['tls']} ok\n")
     assert parse_version("v1.0.10") > parse_version("1.0.9") > parse_version("1.0") > parse_version("0.0.0")
     try:  # live check against GitHub: pretend to be an old version
         found = find_update("0.0.1")

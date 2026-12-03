@@ -199,10 +199,12 @@ jobs:
 
       - name: Test the bundled helper
         run: |
-          printf '{"id":1,"cmd":"status"}\n{"id":2,"cmd":"bogus"}\n' \
+          printf '{"id":1,"cmd":"status"}\n{"id":2,"cmd":"bogus"}\n{"id":3,"cmd":"tls_check"}\n' \
             | "app/Hide My Email.app/Contents/Resources/hme-helper/hme-helper" | tee helper-out.txt
           grep -q '"id": 1, "ok": true' helper-out.txt
           grep -q "Unknown command" helper-out.txt
+          # TLS with Python's default settings, as pyicloud's 2FA bridge uses (failed in 1.0.39).
+          grep -q '"id": 3, "ok": true' helper-out.txt
 
       - name: Install from the disk image and launch
         run: |

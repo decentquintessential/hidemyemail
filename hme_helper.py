@@ -21,7 +21,25 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-from pyicloud import PyiCloudService
+
+def use_bundled_certificates() -> None:
+    """Make Python's default TLS settings trust the bundled certificate list (certifi).
+
+    requests already uses certifi, but code that calls ssl.create_default_context() directly,
+    like pyicloud's two-factor "bridge" websocket, relies on OpenSSL's default paths. In the
+    packaged apps those point at a folder that doesn't exist, so every certificate fails
+    ("unable to get local issuer certificate"). An explicit setting is left alone.
+    """
+    try:
+        import certifi
+    except ImportError:
+        return
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+
+use_bundled_certificates()
+
+from pyicloud import PyiCloudService  # noqa: E402
 
 from apple_account import AccountError, AppleAccount, CodeRequired, normalise
 from pyicloud.exceptions import PyiCloudFailedLoginException
@@ -144,6 +162,17 @@ class Backend:
         self.api = None
         self._account = None
         return {}
+
+    def cmd_tls_check(self, req) -> dict[str, Any]:
+        """Open a TLS connection with Python's default settings, as pyicloud's 2FA bridge does."""
+        import socket
+        import ssl
+
+        host = req.get("host") or "idmsa.apple.com"
+        context = ssl.create_default_context()
+        with socket.create_connection((host, 443), timeout=15) as raw:
+            with context.wrap_socket(raw, server_hostname=host) as tls:
+                return {"host": host, "tls": tls.version()}
 
     # ------------------------------------------------------------ Sign in with Apple (read-only)
 
