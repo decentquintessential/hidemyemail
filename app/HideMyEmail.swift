@@ -508,6 +508,11 @@ struct ContentView: View {
                 ContentUnavailableView("Can't start", systemImage: "exclamationmark.triangle", description: Text(message))
             }
         }
+        // The main view shows the update bar above its details; every other screen
+        // (starting, sign-in, code) shows it here, so a ready update is never hidden.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !model.phase.isReady { UpdateBanner() }
+        }
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil },
             set: { if !$0 { model.errorMessage = nil } }
@@ -1256,8 +1261,18 @@ final class Updater: ObservableObject {
             if manual { alert("Updates aren't available for this build", "This copy wasn't downloaded from GitHub, so it can't update itself.") }
             return
         }
-        if ready != nil { dismissed = false; return }
-        guard !checking else { return }
+        if let ready {
+            dismissed = false
+            if manual { offerInstall(ready) }
+            return
+        }
+        guard !checking else {
+            if manual {
+                alert("Checking for updates…", "An update is being looked for or downloaded. "
+                      + "When it's ready, a bar with “Restart to Update” appears.")
+            }
+            return
+        }
         checking = true
         defer { checking = false }
         do {
@@ -1319,6 +1334,17 @@ final class Updater: ObservableObject {
         } catch {
             alert("Couldn't install the update", error.localizedDescription)
         }
+    }
+
+    /// A downloaded update, offered in a dialog so it's visible from any screen.
+    private func offerInstall(_ ready: Ready) {
+        let alert = NSAlert()
+        alert.messageText = "Hide My Email \(ready.version) is ready to install"
+        alert.informativeText = "You have version \(current). The app closes, updates and opens again."
+        alert.addButton(withTitle: "Restart to Update")
+        alert.addButton(withTitle: "Later")
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { install() }
     }
 
     private func alert(_ title: String, _ text: String) {
